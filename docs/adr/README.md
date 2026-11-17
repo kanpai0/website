@@ -40,6 +40,7 @@ de détail se décide, et se change, en message de commit.
 | [ADR-003](ADR-003-release-tooling-git-cliff-bash.md) | Outillage de release : git-cliff + bash | 2026-03-31 | Accepté (rétroactif) |
 | [ADR-004](ADR-004-outillage-visual-regression-playwright.md) | Outillage de régression visuelle : Playwright | 2026-04-02 | Accepté (rétroactif) |
 | [ADR-005](ADR-005-bdd-playwright-bdd.md) | Tests fonctionnels BDD : playwright-bdd | 2026-04-02 | Accepté (rétroactif) |
+| [ADR-006](ADR-006-frigo-partage-lien-sans-serveur.md) | Frigo partagé : état dans le hash de l'URL, sans serveur | 2026-11-09 | Accepté |
 
 Voir aussi `docs/ddr/` (décisions différées, pas encore tranchées) et
 `specs/` (l'historique de fabrication, un plan daté par session).
