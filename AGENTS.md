@@ -94,7 +94,7 @@ src/
 tools/               # Process repo : check-*, lib/, git-hooks/, release.sh, preflight.sh
 scripts/             # Pipelines de contenu : Python + download-recipe-images.sh
 docs/
-  adr/               # 5 ADR tranchées (déclencheur d'irréversibilité)
+  adr/               # 6 ADR tranchées (déclencheur d'irréversibilité)
   ddr/               # 5 DDR différées (déclencheur de réouverture)
   design/            # Maquettes Pencil
 specs/               # 28 plans d'implémentation horodatés (historique de fabrication)
