@@ -146,3 +146,75 @@ describe('parseStoredFlavors', () => {
     assert.deepEqual(parseStoredFlavors('["sparkling", "tart"]', validIds), ['sparkling', 'tart']);
   });
 });
+
+// — Shared fridge link (ADR-006)
+
+const FRIDGE_BITS = vm.runInThisContext('FRIDGE_BITS');
+const { encodeFridge, decodeFridge } = globalThis;
+
+// Golden prefix: links already shared decode with this exact order.
+// Append new ingredients to FRIDGE_BITS (and here); never reorder or delete.
+const PINNED_BITS = [
+  'agave', 'amaretto', 'ananas', 'basilic', 'cannelle', 'citron-jaune',
+  'citron-vert', 'cola', 'creme-coco', 'framboise', 'gin', 'gingembre',
+  'hibiscus', 'mangue', 'menthe', 'miel', 'oeuf', 'orgeat', 'passion',
+  'petillante', 'pomme', 'rhum', 'spritz', 'tonic', 'vanille', 'whisky',
+];
+
+describe('FRIDGE_BITS', () => {
+  it('starts with the pinned order (append-only registry)', () => {
+    assert.deepEqual(FRIDGE_BITS.slice(0, PINNED_BITS.length), PINNED_BITS);
+  });
+  it('fits format 1 (53 bits, exact in a Number)', () => {
+    assert.ok(FRIDGE_BITS.length <= 53);
+  });
+  it('has no duplicate slug', () => {
+    assert.equal(new Set(FRIDGE_BITS).size, FRIDGE_BITS.length);
+  });
+});
+
+describe('encodeFridge', () => {
+  it('encodes known vectors', () => {
+    assert.equal(encodeFridge(['agave']), '1.1');
+    assert.equal(encodeFridge(['amaretto']), '1.2');
+    assert.equal(encodeFridge(['agave', 'amaretto']), '1.3');
+  });
+  it('encodes an empty fridge', () => {
+    assert.equal(encodeFridge([]), '1.0');
+  });
+  it('ignores ids outside the registry', () => {
+    assert.equal(encodeFridge(['agave', 'unknown']), encodeFridge(['agave']));
+  });
+  it('is independent of order and duplicates', () => {
+    assert.equal(encodeFridge(['rhum', 'agave', 'rhum']), encodeFridge(['agave', 'rhum']));
+  });
+  it('emits lowercase base36, 6 characters max for the current registry', () => {
+    assert.match(encodeFridge(PINNED_BITS), /^1\.[0-9a-z]{1,6}$/);
+  });
+});
+
+describe('decodeFridge', () => {
+  const valid = PINNED_BITS;
+
+  it('round-trips any subset', () => {
+    for (const ids of [[], ['agave'], ['whisky'], ['agave', 'menthe', 'rhum'], PINNED_BITS]) {
+      assert.deepEqual(decodeFridge(encodeFridge(ids), valid), { kind: 'guest', ids });
+    }
+  });
+  it('is case-insensitive', () => {
+    const raw = encodeFridge(['agave', 'menthe', 'rhum', 'whisky']);
+    assert.deepEqual(decodeFridge(raw.toUpperCase(), valid), decodeFridge(raw, valid));
+  });
+  it('drops ids no longer on the site', () => {
+    const result = decodeFridge(encodeFridge(['agave', 'rhum']), ['rhum']);
+    assert.deepEqual(result, { kind: 'guest', ids: ['rhum'] });
+  });
+  it('ignores bits beyond the registry', () => {
+    assert.deepEqual(decodeFridge('1.' + (2 ** 40).toString(36), valid), { kind: 'guest', ids: [] });
+  });
+  for (const raw of [null, undefined, '', 'x', '1', '1.', '2.1', '1.!!', '1.1-', ' 1.1', '1.1 ', '1.zzzzzzzzzzzzz']) {
+    it(`returns none for ${JSON.stringify(raw)}`, () => {
+      assert.deepEqual(decodeFridge(raw, valid), { kind: 'none' });
+    });
+  }
+});
