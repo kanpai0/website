@@ -117,8 +117,11 @@ ingredients:
 **Invariant frigo** : les valeurs de `fridge[]` doivent correspondre à
 `id="fi-<slug>"` dans `fridge-icons.html` **et** `id="fr-<slug>"` dans
 `fridge-panel-body.html` — les deux contrôlés par `check-content`. Ajouter un
-ingrédient = 3 étapes : (1) `<symbol>` dans `fridge-icons.html`, (2) `<label>`
-dans `fridge-panel-body.html`, (3) mettre à jour les recettes qui l'utilisent.
+ingrédient = 4 étapes : (1) `<symbol>` dans `fridge-icons.html`, (2) `<label>`
+dans `fridge-panel-body.html`, (3) mettre à jour les recettes qui l'utilisent,
+(4) ajouter le slug **en fin** de `FRIDGE_BITS` dans `static/js/fridge.js`
+(registre append-only des liens de partage, ADR-006 ; contrôlé par
+`check-content` et le test du préfixe épinglé).
 
 **Filtrage** (home) : vanilla JS + `localStorage`, pas de framework. Chaque carte
 porte `data-fridge="rhum citron-vert menthe"` ; le panel frigo coche les

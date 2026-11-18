@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertRecipeShape, validateRecipe } from '../../tools/lib/frontmatter.mjs';
+import { assertRecipeShape, validateRecipe, validateFridgeBits } from '../../tools/lib/frontmatter.mjs';
 
 // Pure functions only — this file has no external front-matter-extraction
 // tool dependency. That extraction step is exercised only through
@@ -114,5 +114,23 @@ describe('validateRecipe — one violation per rule', () => {
   it('flags a non-boolean draft', () => {
     const errors = validateRecipe({ ...base, draft: 'yes' }, REFS, 'mojito.md');
     assert.ok(errors.some((e) => e.message.includes('"draft" must be a boolean')));
+  });
+});
+
+describe('validateFridgeBits', () => {
+  it('returns no errors when every icon and panel slug has a bit', () => {
+    const refs = { iconSlugs: ['rhum', 'menthe'], panelSlugs: ['rhum', 'menthe'], bitSlugs: ['menthe', 'rhum', 'gin'] };
+    assert.deepEqual(validateFridgeBits(refs), []);
+  });
+  it('flags a panel slug missing from FRIDGE_BITS, with the remediation', () => {
+    const refs = { iconSlugs: ['rhum'], panelSlugs: ['rhum', 'yuzu'], bitSlugs: ['rhum'] };
+    const errors = validateFridgeBits(refs);
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /"yuzu"/);
+    assert.match(errors[0], /append it to FRIDGE_BITS in src\/static\/js\/fridge\.js/);
+  });
+  it('flags an icon slug missing from FRIDGE_BITS, once even if also in the panel', () => {
+    const refs = { iconSlugs: ['yuzu'], panelSlugs: ['yuzu'], bitSlugs: [] };
+    assert.equal(validateFridgeBits(refs).length, 1);
   });
 });

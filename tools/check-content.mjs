@@ -15,6 +15,7 @@
 // without a second edit:
 //   iconSlugs   <- src/layouts/partials/fridge-icons.html      id="fi-<slug>"
 //   panelSlugs  <- src/layouts/partials/fridge-panel-body.html id="fr-<slug>"
+//   bitSlugs    <- src/static/js/fridge.js                     const FRIDGE_BITS = Object.freeze([...])
 //   flavorSlugs <- src/layouts/index.html                      const FLAVORS = [...]
 //   glassIds    <- src/layouts/partials/glass-icon.html        {{ eq $type "…" }}
 //   colorNames  <- src/static/css/main.css                     body.<name> { --accent
@@ -23,7 +24,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assertRecipeShape, validateRecipe } from './lib/frontmatter.mjs';
+import { assertRecipeShape, validateRecipe, validateFridgeBits } from './lib/frontmatter.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -104,7 +105,11 @@ function buildRefs() {
 
   const colorNames = extractAll(readText('src/static/css/main.css'), /^body\.([a-z]+)\s*\{\s*--accent/gm);
 
-  return { iconSlugs, panelSlugs, flavorSlugs, glassIds, colorNames };
+  const fridgeJs = readText('src/static/js/fridge.js');
+  const bitsBlock = /const FRIDGE_BITS = Object\.freeze\(\[([^\]]*)\]\)/.exec(fridgeJs)?.[1] ?? '';
+  const bitSlugs = extractAll(bitsBlock, /'([a-z0-9-]+)'/g);
+
+  return { iconSlugs, panelSlugs, flavorSlugs, glassIds, colorNames, bitSlugs };
 }
 
 function main() {
@@ -118,6 +123,11 @@ function main() {
     .sort();
 
   let hasErrors = false;
+
+  for (const message of validateFridgeBits(refs)) {
+    hasErrors = true;
+    console.error(`src/static/js/fridge.js: ${message}`);
+  }
 
   for (const file of files) {
     const relFile = `src/content/recettes/${file}`;

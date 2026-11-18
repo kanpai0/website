@@ -142,3 +142,18 @@ export function validateRecipe(data, refs, filename) {
 
   return errors;
 }
+
+/**
+ * Every ingredient the site can show (icon sprite + panel input) must own a
+ * bit in the append-only FRIDGE_BITS registry, or it could never be shared
+ * in an invite link (ADR-006). Order and append-only are guarded by the
+ * pinned-prefix unit test in tests/unit/fridge-logic.test.mjs, not here.
+ * @param {{ iconSlugs: string[], panelSlugs: string[], bitSlugs: string[] }} refs
+ * @returns {string[]} one message per missing slug (empty array = valid)
+ */
+export function validateFridgeBits({ iconSlugs, panelSlugs, bitSlugs }) {
+  const missing = [...new Set([...iconSlugs, ...panelSlugs])].filter((slug) => !bitSlugs.includes(slug));
+  return missing.map(
+    (slug) => `fridge slug "${slug}" has no share-link bit: append it to FRIDGE_BITS in src/static/js/fridge.js`,
+  );
+}
