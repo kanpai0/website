@@ -53,11 +53,10 @@ function parseStoredFlavors(raw, validIds) {
   return parsed.filter(f => validIds.includes(f));
 }
 
-// Shared fridge link (ADR-006): "1.<base36 bitmask>", bit n = FRIDGE_BITS[n].
+// Shared fridge link (ADR-006): "1.<base64url bitmask>", bit n = FRIDGE_BITS[n].
 // APPEND-ONLY: links already shared depend on this order. Never reorder or
 // delete an entry (a retired ingredient keeps its slot); append new slugs at
 // the end. Guarded by the pinned-prefix unit test and by check-content.
-// Format 1 holds 53 bits at most (exact integer range of a Number).
 const FRIDGE_BITS = Object.freeze([
   'agave', 'amaretto', 'ananas', 'basilic', 'cannelle', 'citron-jaune',
   'citron-vert', 'cola', 'creme-coco', 'framboise', 'gin', 'gingembre',
@@ -66,21 +65,29 @@ const FRIDGE_BITS = Object.freeze([
 ]);
 
 function encodeFridge(ids) {
-  const mask = FRIDGE_BITS.reduce((sum, slug, i) => (ids.includes(slug) ? sum + 2 ** i : sum), 0);
-  return '1.' + mask.toString(36);
+  const bytes = new Uint8Array(Math.ceil(FRIDGE_BITS.length / 8));
+  FRIDGE_BITS.forEach((slug, i) => {
+    if (ids.includes(slug)) bytes[i >> 3] |= 1 << (i & 7);
+  });
+  const b64 = btoa(String.fromCharCode(...bytes));
+  return '1.' + b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 // Parse the raw ?f= value ONCE, at the frontier. NEVER throws: anything that
-// isn't a version-1 link is 'none' (stay host). Case-insensitive (base36).
+// isn't a version-1 link is 'none' (stay host). Case-sensitive (base64url).
 // Bits outside the registry or for ingredients no longer on the site (not in
 // validIds) are dropped.
 function decodeFridge(raw, validIds) {
-  const match = typeof raw === 'string' && /^1\.([0-9a-z]+)$/i.exec(raw);
+  const match = typeof raw === 'string' && /^1\.([A-Za-z0-9_-]+)$/.exec(raw);
   if (!match) return { kind: 'none' };
-  const mask = parseInt(match[1], 36);
-  if (!Number.isSafeInteger(mask)) return { kind: 'none' };
+  let binary;
+  try {
+    binary = atob(match[1].replace(/-/g, '+').replace(/_/g, '/'));
+  } catch {
+    return { kind: 'none' };
+  }
   const ids = FRIDGE_BITS.filter((slug, i) =>
-    Math.floor(mask / 2 ** i) % 2 === 1 && validIds.includes(slug));
+    (binary.charCodeAt(i >> 3) >> (i & 7)) & 1 && validIds.includes(slug));
   return { kind: 'guest', ids };
 }
 

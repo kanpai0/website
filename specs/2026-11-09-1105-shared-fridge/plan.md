@@ -25,14 +25,14 @@ Out (deliberately, for now): host name, live sync, recipe count hook, history, m
 - Param `f` present and valid → guest. A new link replaces the current guest state (page reload, `init()` runs again).
 - No param but `sessionStorage.guestFridge` set → still guest (survives navigation to other pages, gone with the tab).
 - Neither → host, unchanged.
-- Param present but invalid/empty payload → ignore it, stay host. `?f=1.0` (mask zero) is valid: an empty fridge. Case-insensitive: `?f=1.B3XYZ` equals `?f=1.b3xyz`.
+- Param present but invalid/empty payload → ignore it, stay host. `?f=1.AAAAAA` (all bits zero) is valid: an empty fridge. A payload shorter than the registry is valid too (missing bytes are zero). Case-sensitive (base64url): case-insensitivity deliberately not supported.
 - Flavors filter is not part of the share: it stays free in guest mode and keeps its own `localStorage` behaviour.
 
 ## Build order
 
 1. **Registry + pure logic in `fridge.js`** (Pure logic section, unit-testable, never throws):
    - `FRIDGE_BITS`: append-only array of slugs, bit n = position n. Seeded from the current sorted `FRIDGE`.
-   - `encodeFridge(ids)` → `"1.b3xyz"` (bitmask → native base36, max 53 bits)
+   - `encodeFridge(ids)` → `"1.Ab3xYz"` (bitmask → base64url, native `btoa`/`atob`)
    - `decodeFridge(raw, validIds)` → `{ kind: 'guest', ids }` or `{ kind: 'none' }`; bits outside the registry or outside `validIds` dropped; unknown version → `none`.
 2. **Unit tests** in `tests/unit/fridge-logic.test.mjs`: round trip, **golden prefix of `FRIDGE_BITS` pinned** (reorder/delete fails, append passes), unknown bit dropped, malformed / empty / unknown version → `none`, empty fridge valid, ids deduplicated.
 2b. **`check-content.mjs`** (runs in `make validate` and `validate-ci`, so pre-commit and CI): extract `bitSlugs` from `FRIDGE_BITS` in `src/static/js/fridge.js` next to the existing `iconSlugs`/`panelSlugs`, then fail if any `panelSlugs` or `iconSlugs` entry is missing from `bitSlugs` (stricter than recipe-only: catches an ingredient added to the panel before any recipe uses it). Recipe `fridge[]` values are already checked against icons/panel, so they are covered transitively. Put the set comparison in `tools/lib/frontmatter.mjs` (pure) with unit tests: missing slug → error naming the slug and the remediation ("append it to FRIDGE_BITS in fridge.js"), complete → ok. Append-only itself is guarded by the golden-prefix unit test (step 2), not by this check. Update the "add an ingredient" steps in `AGENTS.md` (4th step: append to `FRIDGE_BITS`).

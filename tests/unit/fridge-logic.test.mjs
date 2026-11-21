@@ -165,22 +165,17 @@ describe('FRIDGE_BITS', () => {
   it('starts with the pinned order (append-only registry)', () => {
     assert.deepEqual(FRIDGE_BITS.slice(0, PINNED_BITS.length), PINNED_BITS);
   });
-  it('fits format 1 (53 bits, exact in a Number)', () => {
-    assert.ok(FRIDGE_BITS.length <= 53);
-  });
   it('has no duplicate slug', () => {
     assert.equal(new Set(FRIDGE_BITS).size, FRIDGE_BITS.length);
   });
 });
 
 describe('encodeFridge', () => {
-  it('encodes known vectors', () => {
-    assert.equal(encodeFridge(['agave']), '1.1');
-    assert.equal(encodeFridge(['amaretto']), '1.2');
-    assert.equal(encodeFridge(['agave', 'amaretto']), '1.3');
+  it('encodes a known vector', () => {
+    assert.equal(encodeFridge(['agave']), '1.AQAAAA');
   });
   it('encodes an empty fridge', () => {
-    assert.equal(encodeFridge([]), '1.0');
+    assert.equal(encodeFridge([]), '1.AAAAAA');
   });
   it('ignores ids outside the registry', () => {
     assert.equal(encodeFridge(['agave', 'unknown']), encodeFridge(['agave']));
@@ -188,8 +183,8 @@ describe('encodeFridge', () => {
   it('is independent of order and duplicates', () => {
     assert.equal(encodeFridge(['rhum', 'agave', 'rhum']), encodeFridge(['agave', 'rhum']));
   });
-  it('emits lowercase base36, 6 characters max for the current registry', () => {
-    assert.match(encodeFridge(PINNED_BITS), /^1\.[0-9a-z]{1,6}$/);
+  it('only uses base64url characters', () => {
+    assert.match(encodeFridge(FRIDGE_BITS), /^1\.[A-Za-z0-9_-]+$/);
   });
 });
 
@@ -201,18 +196,17 @@ describe('decodeFridge', () => {
       assert.deepEqual(decodeFridge(encodeFridge(ids), valid), { kind: 'guest', ids });
     }
   });
-  it('is case-insensitive', () => {
-    const raw = encodeFridge(['agave', 'menthe', 'rhum', 'whisky']);
-    assert.deepEqual(decodeFridge(raw.toUpperCase(), valid), decodeFridge(raw, valid));
-  });
   it('drops ids no longer on the site', () => {
     const result = decodeFridge(encodeFridge(['agave', 'rhum']), ['rhum']);
     assert.deepEqual(result, { kind: 'guest', ids: ['rhum'] });
   });
-  it('ignores bits beyond the registry', () => {
-    assert.deepEqual(decodeFridge('1.' + (2 ** 40).toString(36), valid), { kind: 'guest', ids: [] });
+  it('accepts a shorter payload (missing bytes are zero)', () => {
+    assert.deepEqual(decodeFridge('1.AQ', valid), { kind: 'guest', ids: ['agave'] });
   });
-  for (const raw of [null, undefined, '', 'x', '1', '1.', '2.1', '1.!!', '1.1-', ' 1.1', '1.1 ', '1.zzzzzzzzzzzzz']) {
+  it('ignores bits beyond the registry', () => {
+    assert.deepEqual(decodeFridge('1.AAAAAP8', valid), { kind: 'guest', ids: [] });
+  });
+  for (const raw of [null, undefined, '', 'x', '1', '1.', '2.AQAAAA', '1.!!!!', '1.A', ' 1.AQAAAA']) {
     it(`returns none for ${JSON.stringify(raw)}`, () => {
       assert.deepEqual(decodeFridge(raw, valid), { kind: 'none' });
     });
