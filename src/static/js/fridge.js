@@ -91,6 +91,14 @@ function decodeFridge(raw, validIds) {
   return { kind: 'guest', ids };
 }
 
+// Guest mode source (ADR-006): a valid ?f= link wins (a new invite replaces
+// the tab's guest state); otherwise the tab's sessionStorage copy, so the
+// guest survives navigation; a broken link changes nothing.
+function resolveGuest(linkRaw, sessionRaw, validIds) {
+  const fromLink = decodeFridge(linkRaw, validIds);
+  return fromLink.kind === 'guest' ? fromLink : decodeFridge(sessionRaw, validIds);
+}
+
 
 // — DOM queries — read only
 
@@ -134,6 +142,8 @@ function applyFilters() {
 // loadFridge/loadFlavors are pure IO: they hand back whatever raw string
 // (or null) is in localStorage, unparsed. Parsing happens once, at the
 // frontier, in init() below — see parseStoredFridge/parseStoredFlavors.
+// Same rule for guest mode: loadShareLink/loadGuest return raw strings,
+// parsed once by resolveGuest.
 
 function loadFridge() {
   return localStorage.getItem('fridge');
@@ -142,6 +152,24 @@ function loadFridge() {
 function saveFridge() {
   localStorage.setItem('fridge', JSON.stringify(getActiveIngredients()));
   applyFilters();
+}
+
+function loadShareLink() {
+  return new URLSearchParams(location.search).get('f');
+}
+
+// Guest state lives in sessionStorage only: it survives navigation in the
+// tab, is gone with it, and never touches the guest's own localStorage fridge.
+function loadGuest() {
+  return sessionStorage.getItem('guestFridge');
+}
+
+function saveGuest(ids) {
+  sessionStorage.setItem('guestFridge', encodeFridge(ids));
+}
+
+function clearGuest() {
+  sessionStorage.removeItem('guestFridge');
 }
 
 function loadFlavors() {

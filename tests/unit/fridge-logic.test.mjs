@@ -212,3 +212,24 @@ describe('decodeFridge', () => {
     });
   }
 });
+
+describe('resolveGuest', () => {
+  const { resolveGuest } = globalThis;
+  const valid = PINNED_BITS;
+  const link = encodeFridge(['rhum']);
+  const session = encodeFridge(['gin']);
+
+  it('uses the link when valid, even over a session guest', () => {
+    assert.deepEqual(resolveGuest(link, session, valid), { kind: 'guest', ids: ['rhum'] });
+  });
+  it('falls back to the session guest without a link', () => {
+    assert.deepEqual(resolveGuest(null, session, valid), { kind: 'guest', ids: ['gin'] });
+  });
+  it('ignores an invalid link and keeps the session guest', () => {
+    assert.deepEqual(resolveGuest('broken', session, valid), { kind: 'guest', ids: ['gin'] });
+  });
+  it('returns none when neither is a valid guest', () => {
+    assert.deepEqual(resolveGuest(null, null, valid), { kind: 'none' });
+    assert.deepEqual(resolveGuest('broken', 'garbage', valid), { kind: 'none' });
+  });
+});
