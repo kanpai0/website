@@ -1,0 +1,18 @@
+name: Kanpai Ø factory
+description: A maintainer labels a ready issue, an agent implements it, another reviews it before the pull request opens, a human merges.
+repository: kanpai0/website
+maintainers: [VincentClair] # only their actions start the factory
+model: sonnet # the default model of the agents
+
+setup: npm ci # install the devDependencies in each run's checkout (hugo, node, yq… come from mise on this machine)
+commands: # the project's commands, by name
+  validate: make validate # hugo build + content, DOM, design system, ADR/DDR, shell and unit-test checks
+checks: [validate] # run by the engine before any pull request leaves the machine
+
+limits:
+  usd_per_run: 5
+  usd_per_day: 20
+  minutes_per_run: 45
+  review_rounds: 3 # rounds of internal review before a person takes over
+
+answer_mentions: true # the implementer answers a maintainer's @openfabriq in a comment on its own pull requests
